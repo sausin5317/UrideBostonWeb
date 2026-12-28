@@ -3,6 +3,11 @@
  * Multi-Language Support: English (en), Spanish (es), Portuguese (pt)
  */
 
+// Form submission endpoints
+var FORMSUBMIT_ENDPOINT = 'https://formsubmit.co/ajax/brandaovicente4@gmail.com';
+// Paste your deployed Google Apps Script Web App URL here (from google_sheet_integration.js):
+var GOOGLE_SCRIPT_URL = '';
+
 var TRANSLATIONS = {
     en: {
         langName: "English",
@@ -49,6 +54,7 @@ var TRANSLATIONS = {
         "err.area": "Please enter your neighborhood or area.",
         "err.vehicle": "Please enter vehicle make and model.",
         "err.year": "Please enter vehicle year.",
+        "err.submit": "We couldn't submit your registration right now. Please check your connection and try again.",
         "qr.tag": "SCAN & SHARE",
         "qr.title": "Scan to Open on Mobile",
         "qr.desc": "Scan with your smartphone camera to load this page directly on your phone or share it with other drivers.",
@@ -130,6 +136,7 @@ var TRANSLATIONS = {
         "err.area": "Por favor ingresa tu vecindario o zona.",
         "err.vehicle": "Por favor ingresa la marca y modelo del vehículo.",
         "err.year": "Por favor ingresa el año del vehículo.",
+        "err.submit": "No pudimos enviar tu registro en este momento. Verifica tu conexión e inténtalo de nuevo.",
         "qr.tag": "ESCANEA Y COMPARTE",
         "qr.title": "Escanea para Abrir en el Móvil",
         "qr.desc": "Escanea con la cámara de tu teléfono para abrir esta página directamente en tu móvil o compartirla con otros conductores.",
@@ -211,6 +218,7 @@ var TRANSLATIONS = {
         "err.area": "Por favor, informe seu bairro ou região.",
         "err.vehicle": "Por favor, informe a marca e o modelo do veículo.",
         "err.year": "Por favor, informe o ano do veículo.",
+        "err.submit": "Não foi possível enviar seu cadastro agora. Verifique sua conexão e tente novamente.",
         "qr.tag": "ESCANEIE E COMPARTILHE",
         "qr.title": "Escaneie para Abrir no Celular",
         "qr.desc": "Aponte a câmera do seu smartphone para abrir esta página diretamente no celular ou compartilhá-la com outros motoristas.",
@@ -251,7 +259,7 @@ var TRANSLATIONS = {
 
 document.addEventListener('DOMContentLoaded', function () {
     // Target URL for QR Code & redirection (MUST include https:// so smartphone cameras trigger direct website link prompt)
-    var targetUrl = 'https://www.uride-app.com/';
+    var targetUrl = 'https://www.licow.com/';
 
     var currentLang = 'en';
     var lastSubmission = null;
@@ -268,6 +276,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var shareTwitter = document.getElementById('shareTwitter');
     var shareInstagram = document.getElementById('shareInstagram');
     var driverForm = document.getElementById('driverForm');
+    var submitError = document.getElementById('submitError');
     var successBox = document.getElementById('successBox');
     var successMessage = document.getElementById('successMessage');
     var registerAnotherBtn = document.getElementById('registerAnotherBtn');
@@ -361,6 +370,11 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         }
 
+        // Re-translate active form submission error if shown
+        if (submitError && submitError.style.display !== 'none') {
+            submitError.textContent = t('err.submit');
+        }
+
         // Re-translate personalized confirmation message if shown
         if (lastSubmission && successBox && successBox.style.display !== 'none' && successMessage) {
             successMessage.textContent = t('form.successPersonalMsg')
@@ -414,7 +428,7 @@ document.addEventListener('DOMContentLoaded', function () {
     if (downloadQrBtn && qrCanvas) {
         downloadQrBtn.addEventListener('click', function () {
             var link = document.createElement('a');
-            link.download = 'uride-app-qr.png';
+            link.download = 'licow-qr.png';
             link.href = qrCanvas.toDataURL('image/png');
             link.click();
         });
@@ -484,8 +498,13 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('areaError').textContent = '';
             document.getElementById('vehicleError').textContent = '';
             document.getElementById('yearError').textContent = '';
+            if (submitError) {
+                submitError.textContent = '';
+                submitError.style.display = 'none';
+            }
 
             var hasError = false;
+            var emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
             if (!fullName) {
                 document.getElementById('nameError').textContent = t('err.name');
@@ -495,7 +514,7 @@ document.addEventListener('DOMContentLoaded', function () {
                 document.getElementById('phoneError').textContent = t('err.phone');
                 hasError = true;
             }
-            if (!email || !email.includes('@')) {
+            if (!email || !emailPattern.test(email)) {
                 document.getElementById('emailError').textContent = t('err.email');
                 hasError = true;
             }
@@ -536,16 +555,13 @@ document.addEventListener('DOMContentLoaded', function () {
             };
 
             // 1. Local backup in browser
-            var submissions = [];
             try {
-                submissions = JSON.parse(localStorage.getItem('uride_driver_registrations') || '[]');
-            } catch (err) {
-                submissions = [];
-            }
-            submissions.push(record);
-            localStorage.setItem('uride_driver_registrations', JSON.stringify(submissions));
+                var submissions = JSON.parse(localStorage.getItem('uride_driver_registrations') || '[]');
+                submissions.push(record);
+                localStorage.setItem('uride_driver_registrations', JSON.stringify(submissions));
+            } catch (err) {}
 
-            // 2. Direct email delivery to brandaovicente4@gmail.com
+            // 2. Direct email delivery to brandaovicente4@gmail.com via FormSubmit
             var payload = {
                 name: fullName,
                 phone: phone,
@@ -560,60 +576,95 @@ document.addEventListener('DOMContentLoaded', function () {
                 _captcha: "false"
             };
 
-            // Optional Google Apps Script Webhook URL (if configured)
-            var googleSheetWebhookUrl = localStorage.getItem('uride_google_sheet_webhook') || '';
+            // 3. Google Apps Script Webhook URL (configured in GOOGLE_SCRIPT_URL above, with localStorage fallback for testing)
+            var googleSheetWebhookUrl = (GOOGLE_SCRIPT_URL || '').trim();
+            if (!googleSheetWebhookUrl) {
+                try {
+                    googleSheetWebhookUrl = (localStorage.getItem('uride_google_sheet_webhook') || '').trim();
+                } catch (err) {}
+            }
 
-            // Send to brandaovicente4@gmail.com
-            fetch('https://formsubmit.co/ajax/brandaovicente4@gmail.com', {
+            var formSubmitRequest = fetch(FORMSUBMIT_ENDPOINT, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     'Accept': 'application/json'
                 },
                 body: JSON.stringify(payload)
-            }).catch(function (err) {
-                console.log('Form submission network notification:', err);
+            }).then(function (response) {
+                if (!response.ok) {
+                    throw new Error('FormSubmit HTTP ' + response.status);
+                }
+                return response.json();
+            }).then(function (data) {
+                if (data && (data.success === false || data.success === 'false')) {
+                    throw new Error(data.message || 'FormSubmit rejected submission');
+                }
+                return true;
             });
 
-            // If Google Sheet Webhook is configured, also post to Google Sheet
+            var sheetRequest = Promise.resolve(false);
             if (googleSheetWebhookUrl) {
-                fetch(googleSheetWebhookUrl, {
+                sheetRequest = fetch(googleSheetWebhookUrl, {
                     method: 'POST',
                     mode: 'no-cors',
-                    headers: { 'Content-Type': 'application/json' },
+                    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
                     body: JSON.stringify(record)
-                }).catch(function (e) { console.log('Google sheet post:', e); });
+                }).then(function () {
+                    return true;
+                }).catch(function (err) {
+                    console.error('Google Sheet submission error:', err);
+                    return false;
+                });
             }
 
-            lastSubmission = {
-                name: fullName,
-                email: email,
-                phone: phone
-            };
+            formSubmitRequest
+                .then(function () {
+                    return sheetRequest;
+                })
+                .then(function () {
+                    lastSubmission = {
+                        name: fullName,
+                        email: email,
+                        phone: phone
+                    };
 
-            // Show success message
-            driverForm.style.display = 'none';
-            if (submitBtn) {
-                submitBtn.disabled = false;
-                if (submitBtnText) {
-                    submitBtnText.textContent = t('form.submitBtn');
-                }
-            }
-            if (successBox) {
-                successBox.style.display = 'block';
-                if (successMessage) {
-                    successMessage.textContent = t('form.successPersonalMsg')
-                        .replace('{name}', fullName)
-                        .replace('{email}', email)
-                        .replace('{phone}', phone);
-                }
-            }
+                    driverForm.style.display = 'none';
+                    if (successBox) {
+                        successBox.style.display = 'block';
+                        if (successMessage) {
+                            successMessage.textContent = t('form.successPersonalMsg')
+                                .replace('{name}', fullName)
+                                .replace('{email}', email)
+                                .replace('{phone}', phone);
+                        }
+                    }
+                })
+                .catch(function (err) {
+                    console.error('Driver registration submission failed:', err);
+                    if (submitError) {
+                        submitError.textContent = t('err.submit');
+                        submitError.style.display = 'block';
+                    }
+                })
+                .then(function () {
+                    if (submitBtn) {
+                        submitBtn.disabled = false;
+                        if (submitBtnText) {
+                            submitBtnText.textContent = t('form.submitBtn');
+                        }
+                    }
+                });
         });
     }
 
     if (registerAnotherBtn) {
         registerAnotherBtn.addEventListener('click', function () {
             lastSubmission = null;
+            if (submitError) {
+                submitError.textContent = '';
+                submitError.style.display = 'none';
+            }
             if (driverForm) {
                 driverForm.reset();
                 driverForm.style.display = 'block';

@@ -9,7 +9,7 @@ Official web portal and driver pre-registration landing page for **Uride**, an u
 * **Product:** Uride
 * **Operating Entity:** Happy Driver Rideshare Inc. (Allston, MA)
 * **Target Audience:** Greater Boston rideshare drivers (Uber, Lyft, Taxi, Livery, and prospective drivers).
-* **Core Value Proposition:** An app built for the driver — honest fares and 90%+ of ride earnings transferred directly to the driver after each completed ride.
+* **Core Value Proposition:** A driver-first rideshare app — honest fares with a flat **$1.00 platform fee per completed ride** (zero percentage cut, 100% of ride fare, wait time, tolls, and tips to the driver — 90%+ net take-home).
 
 ---
 
@@ -25,14 +25,14 @@ Official web portal and driver pre-registration landing page for **Uride**, an u
    * Real-time client-side validation and responsive mobile layout.
 
 3. **Scannable QR Code & Social Sharing Hub:**
-   * Automatically generates a scannable QR code on the page (`https://www.uride-app.com/`) for instant phone camera scanning.
+   * Automatically generates a scannable QR code on the page (`https://www.licow.com/`) for instant phone camera scanning.
    * "Download QR Code" (PNG) and "Copy Page Link" buttons for promotional flyers.
    * One-click social sharing links for **WhatsApp**, **Facebook**, **X (Twitter)**, and **Instagram** (with native mobile Web Share API fallback).
 
 4. **Footer Policies & FAQ Accordion:**
    * Clean, accessible accordions explaining:
-     * How the 90%+ earning transfer model works.
-     * Itemized deductions (standard bank transaction charges and commercial insurance).
+     * How the Driver-First $1.00 flat platform fee model (90%+ driver take-home) works.
+     * Itemized pass-through charges (card processing pass-through — $0.00 on Wallet/UPI/Cash, commercial TNC insurance, and statutory MA fees).
      * Boston pilot launch geographic scope.
      * Non-exclusive driver policy (freedom to drive on other platforms).
      * Massachusetts vehicle and license requirements.
@@ -95,10 +95,10 @@ This project is configured for automated CI/CD deployment on **Google Cloud Run*
 
 5. Click **"Create"**. Cloud Build will build the container image and deploy the live URL (e.g., `https://uride-boston-web-xxxx.a.run.app`).
 
-### 3. Custom Domain Setup (e.g., `uride-app.com`)
+### 3. Custom Domain Setup (`licow.com` / `www.licow.com`)
 1. In Cloud Run, navigate to **Manage Custom Domains** -> **Add Mapping**.
 2. Select the service `uride-boston-web`.
-3. Enter your verified domain name (e.g., `uride-app.com` or `www.uride-app.com`).
+3. Enter your verified domain names (`licow.com` and `www.licow.com`).
 4. Update your DNS registrar with the provided `CNAME` or `A`/`AAAA` records.
 5. Google Cloud will automatically provision and renew a free SSL/TLS certificate.
 
@@ -110,19 +110,16 @@ This project is configured for automated CI/CD deployment on **Google Cloud Run*
 Every submission is sent directly to **`brandaovicente4@gmail.com`**.
 > *Note on First Run:* The very first submission sends an activation email from `formsubmit.co` to confirm the destination address. Once clicked, all future submissions arrive automatically.
 
-### Option B: Built-in Admin Portal & CSV Export
-1. Scroll to the bottom of the landing page.
-2. Click **"Driver Roster & Export"** in the footer.
-3. View all registered applicants in a table.
-4. Click **"Export to Excel (CSV)"** to download the roster spreadsheet.
-
-### Option C: Google Sheets Integration
-To automatically append every new submission into a live Google Sheet:
+### Option B: Google Sheets Auto-Sync (Serverless)
+To automatically append every new submission into a live Google Sheet without exposing any public roster modal on the landing page:
 1. Open Google Sheets logged into `brandaovicente4@gmail.com`.
 2. Go to **Extensions → Apps Script**.
 3. Paste the code from [`google_sheet_integration.js`](./google_sheet_integration.js).
 4. Click **Deploy → New deployment → Web app** (Access: Anyone).
-5. Copy the generated Web App URL and paste it into the **"Driver Roster & Export"** modal on the website.
+5. Set the deployed Web App URL as `GOOGLE_SCRIPT_URL` inside [`app.js`](./app.js) before deploying.
+
+### Option C: URide Operations Command Console
+For live Massachusetts DPU CORI review, fleet metrics, and quarterly DPU CSV reporting, use the authenticated URide Operations Console (`/ops/`).
 
 ---
 
