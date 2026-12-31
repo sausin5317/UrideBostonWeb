@@ -584,24 +584,35 @@ document.addEventListener('DOMContentLoaded', function () {
                 } catch (err) {}
             }
 
-            var formSubmitRequest = fetch(FORMSUBMIT_ENDPOINT, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Accept': 'application/json'
-                },
-                body: JSON.stringify(payload)
-            }).then(function (response) {
-                if (!response.ok) {
-                    throw new Error('FormSubmit HTTP ' + response.status);
-                }
-                return response.json();
-            }).then(function (data) {
-                if (data && (data.success === false || data.success === 'false')) {
-                    throw new Error(data.message || 'FormSubmit rejected submission');
-                }
-                return true;
-            });
+            function sendToFormSubmit(attempt) {
+                return fetch(FORMSUBMIT_ENDPOINT, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify(payload)
+                }).then(function (response) {
+                    if (response.status >= 500 && attempt < 2) {
+                        return new Promise(function (resolve) {
+                            setTimeout(resolve, 1500);
+                        }).then(function () {
+                            return sendToFormSubmit(attempt + 1);
+                        });
+                    }
+                    if (!response.ok) {
+                        throw new Error('FormSubmit HTTP ' + response.status);
+                    }
+                    return response.json();
+                }).then(function (data) {
+                    if (data && (data.success === false || data.success === 'false')) {
+                        throw new Error(data.message || 'FormSubmit rejected submission');
+                    }
+                    return true;
+                });
+            }
+
+            var formSubmitRequest = sendToFormSubmit(1);
 
             var sheetRequest = Promise.resolve(false);
             if (googleSheetWebhookUrl) {
